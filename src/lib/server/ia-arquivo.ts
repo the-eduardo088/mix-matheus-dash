@@ -11,7 +11,7 @@
 
 const MIMO_API_URL = process.env.MIMO_API_URL ?? "https://token-plan-sgp.xiaomimimo.com/v1";
 const MIMO_API_KEY = process.env.MIMO_API_KEY ?? "";
-const MIMO_MODEL = "mimo-v2.5-pro";
+const MIMO_MODEL = process.env.MIMO_MODEL ?? "mimo-v2.5";
 
 type ResultadoIA = {
   uf: string | null;
@@ -155,8 +155,8 @@ export async function analisarNomeArquivo(nomeArquivo: string): Promise<Resultad
 
     // Extrair JSON da resposta (pode vir com ```json ou texto extra)
     // Primeiro, remover blocos de código markdown se existirem
-    let conteudoLimpo = conteudo.replace(/```json\s*/gi, "").replace(/```\s*/g, "");
-    
+    const conteudoLimpo = conteudo.replace(/```json\s*/gi, "").replace(/```\s*/g, "");
+
     // Encontrar o JSON na resposta
     const jsonMatch = conteudoLimpo.match(/\{[\s\S]*\}/);
     if (!jsonMatch) {
@@ -165,7 +165,12 @@ export async function analisarNomeArquivo(nomeArquivo: string): Promise<Resultad
     }
 
     // Tentar fazer parse do JSON
-    let resultado: { uf: string | null; estado: string | null; regiao: string | null; ddd: string | null };
+    let resultado: {
+      uf: string | null;
+      estado: string | null;
+      regiao: string | null;
+      ddd: string | null;
+    };
     try {
       resultado = JSON.parse(jsonMatch[0]);
     } catch (parseErr) {
@@ -182,7 +187,7 @@ export async function analisarNomeArquivo(nomeArquivo: string): Promise<Resultad
         partes.push(resultado.regiao);
       }
 
-      partes.push(`${resultado.estado} - DDD ${resultado.ddd}`);
+      partes.push(`${resultado.estado} - ddd ${resultado.ddd}`);
       textoFormatado = partes.join(", ");
     }
 

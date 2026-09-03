@@ -214,6 +214,56 @@ async function exigirSessaoServidor() {
   return sessao;
 }
 
+async function buscarPayloadWhatsApp(campanhaId: string) {
+  const { queryOne } = await import("./server/db");
+  const campanha = await queryOne<{
+    id: string;
+    nome: string;
+    agendada_para: Date;
+    status: string;
+    copy: string;
+    criada_por_nome: string;
+    cidade: string | null;
+    botao_texto: string | null;
+    botao_url: string | null;
+    midia_id: string | null;
+    midia_nome: string | null;
+    midia_kind: string | null;
+    midia_mime: string | null;
+  }>(
+    `select c.id, c.nome, c.agendada_para, c.status, c.copy,
+            u.nome as criada_por_nome, c.cidade, c.botao_texto, c.botao_url,
+            a.id as midia_id, a.nome_original as midia_nome,
+            a.kind as midia_kind, a.mime as midia_mime
+     from campanhas c
+     left join arquivos a on a.id = c.midia_id
+     left join usuarios u on u.id = c.criada_por
+     where c.id = $1`,
+    [campanhaId],
+  );
+  if (!campanha) throw new Error("Campanha não encontrada.");
+
+  return {
+    id: campanha.id,
+    nome: campanha.nome,
+    agendadaPara: campanha.agendada_para.toISOString(),
+    status: campanha.status,
+    copy: campanha.copy,
+    criadaPorNome: campanha.criada_por_nome,
+    cidade: campanha.cidade,
+    botaoTexto: campanha.botao_texto,
+    botaoUrl: campanha.botao_url,
+    midia: campanha.midia_id
+      ? {
+          id: campanha.midia_id,
+          nome: campanha.midia_nome!,
+          kind: campanha.midia_kind as MediaKind,
+          mime: campanha.midia_mime!,
+        }
+      : null,
+  };
+}
+
 export const listarCampanhas = createServerFn({ method: "GET" }).handler(
   async (): Promise<CampanhaDTO[]> => {
     const sessao = await exigirSessaoServidor();
@@ -300,58 +350,11 @@ export const enviarWhatsAppGrupo = createServerFn({ method: "POST" })
   .validator(z.object({ campanhaId: z.string().uuid(), tipo: z.enum(["nova", "editada"]) }))
   .handler(async ({ data }) => {
     const sessao = await exigirSessaoServidor();
-    const { queryOne } = await import("./server/db");
-
-    // Buscar dados completos da campanha
-    const campanha = await queryOne<{
-      id: string;
-      nome: string;
-      agendada_para: Date;
-      status: string;
-      copy: string;
-      criada_por_nome: string;
-      cidade: string | null;
-      botao_texto: string | null;
-      botao_url: string | null;
-      midia_id: string | null;
-      midia_nome: string | null;
-      midia_kind: string | null;
-      midia_mime: string | null;
-    }>(
-      `select c.id, c.nome, c.agendada_para, c.status, c.copy,
-              u.nome as criada_por_nome, c.cidade, c.botao_texto, c.botao_url,
-              a.id as midia_id, a.nome_original as midia_nome,
-              a.kind as midia_kind, a.mime as midia_mime
-       from campanhas c
-       left join arquivos a on a.id = c.midia_id
-       left join usuarios u on u.id = c.criada_por
-       where c.id = $1`,
-      [data.campanhaId],
-    );
-    if (!campanha) throw new Error("Campanha não encontrada.");
-
+    if (sessao.papel !== "admin")
+      throw new Error("Apenas administradores podem enviar para o WhatsApp.");
     const { notificarCampanhaNova, notificarCampanhaEditada } = await import("./server/whatsapp");
     const host = process.env.APP_URL ?? "https://mix-campanha.atonnscore.com.br";
-
-    const payload = {
-      id: campanha.id,
-      nome: campanha.nome,
-      agendadaPara: campanha.agendada_para.toISOString(),
-      status: campanha.status,
-      copy: campanha.copy,
-      criadaPorNome: campanha.criada_por_nome,
-      cidade: campanha.cidade,
-      botaoTexto: campanha.botao_texto,
-      botaoUrl: campanha.botao_url,
-      midia: campanha.midia_id
-        ? {
-            id: campanha.midia_id,
-            nome: campanha.midia_nome!,
-            kind: campanha.midia_kind as MediaKind,
-            mime: campanha.midia_mime!,
-          }
-        : null,
-    };
+    const payload = await buscarPayloadWhatsApp(data.campanhaId);
 
     if (data.tipo === "nova") {
       await notificarCampanhaNova(payload, host);
@@ -360,6 +363,37 @@ export const enviarWhatsAppGrupo = createServerFn({ method: "POST" })
     }
 
     return { ok: true as const };
+  });
+
+export const enviarWhatsAppGrupoEmLote = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      campanhaIds: z.array(z.string().uuid()).min(1, "Selecione ao menos uma campanha."),
+      tipo: z.enum(["nova", "editada"]).default("nova"),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const sessao = await exigirSessaoServidor();
+    if (sessao.papel !== "admin")
+      throw new Error("Apenas administradores podem enviar para o WhatsApp.");
+    const { notificarCampanhaNova, notificarCampanhaEditada } = await import("./server/whatsapp");
+    const host = process.env.APP_URL ?? "https://mix-campanha.atonnscore.com.br";
+
+    let total = 0;
+    for (const campanhaId of data.campanhaIds) {
+      const payload = await buscarPayloadWhatsApp(campanhaId);
+      if (data.tipo === "nova") {
+        await notificarCampanhaNova(payload, host);
+      } else {
+        await notificarCampanhaEditada(payload, sessao.nome, host);
+      }
+      total += 1;
+    }
+
+    return {
+      ok: true as const,
+      total,
+    };
   });
 
 export const excluirCampanha = createServerFn({ method: "POST" })
@@ -518,14 +552,12 @@ export const marcarNotificacaoLida = createServerFn({ method: "POST" })
   });
 
 /** Marca todas as notificações como lidas. */
-export const marcarTodasNotificacoesLidas = createServerFn({ method: "POST" }).handler(
-  async () => {
-    const sessao = await exigirSessaoServidor();
-    const { marcarTodasLidas } = await import("./server/notificacoes");
-    await marcarTodasLidas(sessao);
-    return { ok: true as const };
-  },
-);
+export const marcarTodasNotificacoesLidas = createServerFn({ method: "POST" }).handler(async () => {
+  const sessao = await exigirSessaoServidor();
+  const { marcarTodasLidas } = await import("./server/notificacoes");
+  await marcarTodasLidas(sessao);
+  return { ok: true as const };
+});
 
 /** Registra que um PDF foi editado e notifica os admins. */
 export const registrarEdicaoPdf = createServerFn({ method: "POST" })
@@ -562,10 +594,10 @@ export const registrarEdicaoPdf = createServerFn({ method: "POST" })
     if (!campanha) throw new Error("Campanha não encontrada.");
 
     // Atualizar midia_id da campanha
-    await execQuery(
-      "update campanhas set midia_id = $1 where id = $2",
-      [data.novaMidiaId, data.campanhaId],
-    );
+    await execQuery("update campanhas set midia_id = $1 where id = $2", [
+      data.novaMidiaId,
+      data.campanhaId,
+    ]);
 
     // Remover arquivo antigo (se existir)
     if (campanha.midia_id && campanha.midia_id !== data.novaMidiaId) {
@@ -593,10 +625,7 @@ export const registrarEdicaoPdf = createServerFn({ method: "POST" })
       nome_original: string;
       kind: string;
       mime: string;
-    }>(
-      "select id, nome_original, kind, mime from arquivos where id = $1",
-      [data.novaMidiaId],
-    );
+    }>("select id, nome_original, kind, mime from arquivos where id = $1", [data.novaMidiaId]);
 
     await notificarPdfEditado(data.campanhaId, sessao.nome, campanha.nome);
 
@@ -649,7 +678,8 @@ export const salvarConfiguracao = createServerFn({ method: "POST" })
   .validator(z.object({ chave: z.string(), valor: z.string() }))
   .handler(async ({ data }) => {
     const sessao = await exigirSessaoServidor();
-    if (sessao.papel !== "admin") throw new Error("Apenas administradores podem alterar configurações.");
+    if (sessao.papel !== "admin")
+      throw new Error("Apenas administradores podem alterar configurações.");
     const { query } = await import("./server/db");
     await query(
       "insert into configuracoes (chave, valor) values ($1, $2) on conflict (chave) do update set valor = $2, atualizado_em = now()",

@@ -76,7 +76,7 @@ function LoginPage() {
       <div className="relative w-full max-w-md">
         <div className="rounded-2xl border bg-card p-7 shadow-xl sm:p-8">
           <div className="flex flex-col items-center text-center">
-            <img src="/logo-mix.png" alt="Mix Mateus" className="h-14 w-auto" />
+            <img src="/logo-mix.png" alt="Mix Mateus" className="h-14 w-auto rounded-full" />
             <h1 className="mt-6 font-display text-2xl font-bold tracking-tight">
               Acesso ao painel
             </h1>

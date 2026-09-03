@@ -282,9 +282,9 @@ export function AppShell({
             <img
               src="/logo-mix.png"
               alt="Mix Mateus"
-              width={1000}
-              height={313}
-              className="h-8 w-auto shrink-0 sm:h-11"
+              width={554}
+              height={554}
+              className="h-8 w-auto shrink-0 rounded-full sm:h-11"
             />
             <div className="min-w-0 border-l pl-2 sm:pl-3">
               <p className="font-subtitle text-[9px] font-semibold uppercase tracking-[0.18em] text-muted-foreground sm:text-[10px]">

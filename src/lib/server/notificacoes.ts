@@ -59,18 +59,17 @@ export async function contarNaoLidas(sessao: Sessao): Promise<number> {
 
 /** Marca uma notificação como lida. */
 export async function marcarLida(sessao: Sessao, id: string): Promise<void> {
-  await query(
-    "update notificacoes set lida = true where id = $1 and usuario_id = $2",
-    [id, sessao.id],
-  );
+  await query("update notificacoes set lida = true where id = $1 and usuario_id = $2", [
+    id,
+    sessao.id,
+  ]);
 }
 
 /** Marca todas como lidas. */
 export async function marcarTodasLidas(sessao: Sessao): Promise<void> {
-  await query(
-    "update notificacoes set lida = true where usuario_id = $1 and lida = false",
-    [sessao.id],
-  );
+  await query("update notificacoes set lida = true where usuario_id = $1 and lida = false", [
+    sessao.id,
+  ]);
 }
 
 /** Cria notificação de PDF editado para todos os admins. */

@@ -327,6 +327,101 @@ export async function excluirCampanha(sessao: Sessao, id: string): Promise<strin
   return alvo.caminho;
 }
 
+/* ─────────────────────── EDIÇÃO DO CONTEÚDO (autor) ─────────────────────── */
+
+/** Nova versão do conteúdo de uma campanha ainda não encerrada. */
+export type EdicaoCampanha = {
+  nome: string;
+  copy: string;
+  botaoTexto: string | null;
+  botaoUrl: string | null;
+  midiaId: string | null;
+  agendadaPara: string;
+};
+
+/**
+ * Edita o conteúdo de uma campanha que ainda aceita mudança.
+ *
+ * O autor edita a própria; o admin edita qualquer uma. Campanha encerrada
+ * (cancelada/recusada) ou já disparada com relatório não aceita mais edição —
+ * o registro da execução não se reescreve. Devolve o caminho da mídia que
+ * ficou órfã, para o chamador apagar do disco.
+ */
+export async function editarCampanha(
+  sessao: Sessao,
+  id: string,
+  entrada: EdicaoCampanha,
+): Promise<string | null> {
+  const alvo = await queryOne<{
+    status: StatusCampanha;
+    criada_por: string;
+    midia_id: string | null;
+    caminho: string | null;
+    agendada_para: Date;
+    tem_relatorio: boolean;
+  }>(
+    `select c.status, c.criada_por, c.midia_id, a.caminho, c.agendada_para,
+            (rel.id is not null) as tem_relatorio
+       from campanhas c
+       left join arquivos a on a.id = c.midia_id
+       left join relatorios rel on rel.campanha_id = c.id
+      where c.id = $1`,
+    [id],
+  );
+  if (!alvo) throw new Error("Campanha não encontrada.");
+  if (sessao.papel !== "admin" && alvo.criada_por !== sessao.id) {
+    throw new Error("Campanha não encontrada.");
+  }
+  if (alvo.status === "cancelada" || alvo.status === "recusada") {
+    throw new Error("Esta campanha está encerrada e não pode mais ser editada.");
+  }
+  if (alvo.status === "aprovada" && alvo.tem_relatorio) {
+    throw new Error("Campanha já disparada com relatório — não pode mais ser editada.");
+  }
+
+  // Anexo novo precisa ser da própria pessoa — sem isso, colar o UUID de mídia
+  // de outro usuário daria acesso a um arquivo que não é seu.
+  if (entrada.midiaId && entrada.midiaId !== alvo.midia_id) {
+    const dono = await queryOne<{ criado_por: string }>(
+      "select criado_por from arquivos where id = $1",
+      [entrada.midiaId],
+    );
+    if (!dono || dono.criado_por !== sessao.id) {
+      throw new Error("Anexo inválido. Envie o arquivo novamente.");
+    }
+  }
+
+  // O horário só muda pelas mãos do admin — o cliente edita o conteúdo, mas o
+  // disparo é responsabilidade da ATONNS. Aqui a regra vale mesmo se a chamada
+  // vier direto, sem passar pela tela.
+  const agendadaPara =
+    sessao.papel === "admin" ? entrada.agendadaPara : alvo.agendada_para.toISOString();
+
+  await query(
+    `update campanhas
+        set nome = $2, copy = $3, botao_texto = $4, botao_url = $5,
+            midia_id = $6, agendada_para = $7
+      where id = $1`,
+    [
+      id,
+      entrada.nome,
+      entrada.copy,
+      entrada.botaoTexto,
+      entrada.botaoUrl,
+      entrada.midiaId,
+      agendadaPara,
+    ],
+  );
+
+  // Anexo antigo substituído (ou removido): apaga o registro e devolve o
+  // caminho para o disco ser limpo depois.
+  if (alvo.midia_id && alvo.midia_id !== entrada.midiaId) {
+    await query("delete from arquivos where id = $1", [alvo.midia_id]);
+    return alvo.caminho;
+  }
+  return null;
+}
+
 /** Papéis autorizados a revisar (aprovar/recusar). */
 export const PAPEL_REVISOR: Papel[] = ["admin"];
 

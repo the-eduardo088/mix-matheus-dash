@@ -134,9 +134,7 @@ function NotificacaoItem({
       </div>
       <div className="min-w-0 flex-1">
         <p className="text-sm leading-snug text-foreground">{n.mensagem}</p>
-        <p className="mt-1 text-[11px] text-muted-foreground">
-          {formatarDataHora(n.criadoEm)}
-        </p>
+        <p className="mt-1 text-[11px] text-muted-foreground">{formatarDataHora(n.criadoEm)}</p>
       </div>
       <div className="flex shrink-0 items-center gap-1">
         {n.campanhaId && (

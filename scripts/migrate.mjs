@@ -50,7 +50,9 @@ try {
       // Migração já aplicada que mudou de conteúdo: avisa, mas não reaplica —
       // reaplicar destruiria dados. O certo é criar uma migração nova.
       if (jaAplicada !== hash) {
-        console.warn(`⚠ ${nome} mudou depois de aplicada. Crie uma migração nova em vez de editar.`);
+        console.warn(
+          `⚠ ${nome} mudou depois de aplicada. Crie uma migração nova em vez de editar.`,
+        );
       }
       continue;
     }

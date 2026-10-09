@@ -205,6 +205,20 @@ export const STATUS_ROTULO: Record<StatusCampanha, string> = {
   cancelada: "Cancelada",
 };
 
+/**
+ * A campanha ainda aceita edição de conteúdo?
+ *
+ * Sim enquanto não estiver encerrada (cancelada/recusada) e não tiver sido
+ * disparada com relatório anexado. Uma campanha aprovada mas ainda sem
+ * relatório continua editável — o disparo pode não ter acontecido, e ajustar
+ * o conteúdo antes dele evita ter que recriar a campanha do zero.
+ */
+export function campanhaEditavel(c: Pick<CampanhaDTO, "status" | "relatorio">): boolean {
+  if (c.status === "cancelada" || c.status === "recusada") return false;
+  if (c.status === "aprovada" && c.relatorio) return false;
+  return true;
+}
+
 /* ────────────────────────────── SERVER FUNCTIONS ────────────────────────── */
 
 async function exigirSessaoServidor() {
@@ -340,6 +354,70 @@ export const cancelarCampanha = createServerFn({ method: "POST" })
     const sessao = await exigirSessaoServidor();
     const { cancelarCampanha: cancelar } = await import("./server/campanhas");
     await cancelar(sessao, data.id);
+    return { ok: true as const };
+  });
+
+/* ──────────────────────── EDIÇÃO DO CONTEÚDO (autor) ─────────────────────── */
+
+// Mesmas regras do formulário de criação, sem `scopeId`/`cidade`: a base e o
+// alcance ficam congelados — o que muda aqui é nome, mensagem, anexo, botão e
+// horário. O servidor reaplica tudo (inclusive o vínculo do anexo).
+const entradaEdicao = z
+  .object({
+    id: z.string().uuid(),
+    nome: z.string().trim().min(1).max(200),
+    copy: z.string().trim().min(1).max(COPY_MAX_CHARS),
+    botaoTexto: z
+      .string()
+      .trim()
+      .max(BOTAO_TEXTO_MAX)
+      .nullable()
+      .optional()
+      .transform((v) => v || null),
+    botaoUrl: z
+      .string()
+      .trim()
+      .url("Link do botão inválido — comece com https://")
+      .nullable()
+      .optional()
+      .transform((v) => v || null),
+    midiaId: z.string().uuid().nullable(),
+    agendadaPara: z.string().min(1),
+  })
+  .refine((d) => (d.botaoTexto === null) === (d.botaoUrl === null), {
+    message: "Para um botão, preencha o texto e o link. Deixe ambos vazios para não usar botão.",
+    path: ["botaoTexto"],
+  });
+
+/**
+ * Edita o conteúdo de uma campanha ainda não encerrada. O autor edita a
+ * própria; admin edita qualquer. O status NÃO muda: a campanha continua no
+ * mesmo estágio, e o admin revisa o conteúdo novo se já a tinha aprovado.
+ */
+export const editarCampanha = createServerFn({ method: "POST" })
+  .validator(entradaEdicao)
+  .handler(async ({ data }) => {
+    const sessao = await exigirSessaoServidor();
+
+    const alvo = new Date(data.agendadaPara);
+    if (Number.isNaN(alvo.getTime())) throw new Error("Data inválida.");
+
+    const { editarCampanha: editar } = await import("./server/campanhas");
+    const caminhoOrfao = await editar(sessao, data.id, {
+      nome: data.nome,
+      copy: data.copy,
+      botaoTexto: data.botaoTexto,
+      botaoUrl: data.botaoUrl,
+      midiaId: data.midiaId,
+      agendadaPara: data.agendadaPara,
+    });
+
+    // Anexo substituído/removido: limpa o binário que ficou órfão no disco.
+    if (caminhoOrfao) {
+      const { apagarDoDisco } = await import("./server/arquivos");
+      await apagarDoDisco(caminhoOrfao);
+    }
+
     return { ok: true as const };
   });
 

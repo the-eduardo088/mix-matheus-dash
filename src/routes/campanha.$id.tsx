@@ -27,6 +27,7 @@ import { BalaoWhatsApp } from "@/components/campaigns/BalaoWhatsApp";
 import { MediaIcon } from "@/components/campaigns/MediaPreview";
 import { FormularioRelatorio, RevisaoCampanha } from "@/components/campaigns/AcoesAdmin";
 import { EditorPdf } from "@/components/campaigns/EditorPdf";
+import { EditorCampanha } from "@/components/campaigns/EditorCampanha";
 import { RelatorioCampanha } from "@/components/campaigns/RelatorioCampanha";
 import { formatNumber } from "@/lib/mix-data";
 import type { Sessao } from "@/lib/auth";
@@ -35,6 +36,7 @@ import {
   STATUS_ROTULO,
   abaixoDaAntecedencia,
   buscarCampanha,
+  campanhaEditavel,
   cancelarCampanha,
   distanciaAte,
   enviarWhatsAppGrupo,
@@ -114,6 +116,7 @@ function Detalhe({ sessao }: { sessao: Sessao }) {
   const [ocupado, setOcupado] = useState(false);
   const [erroAcao, setErroAcao] = useState<string | null>(null);
   const [editandoPdf, setEditandoPdf] = useState(false);
+  const [editandoConteudo, setEditandoConteudo] = useState(false);
   const [enviandoWhatsApp, setEnviandoWhatsApp] = useState(false);
 
   const {
@@ -188,6 +191,7 @@ function Detalhe({ sessao }: { sessao: Sessao }) {
   const prazoCurto = abaixoDaAntecedencia(c.agendadaPara, c.criadaEm);
   const encerrada = c.status === "cancelada" || c.status === "recusada";
   const ehAdmin = sessao.papel === "admin";
+  const podeEditarConteudo = campanhaEditavel(c);
 
   function cancelar() {
     void agir(() => cancelarCampanha({ data: { id: c!.id } }));
@@ -329,10 +333,23 @@ function Detalhe({ sessao }: { sessao: Sessao }) {
 
           {/* Conteúdo: copy, anexo, botão */}
           <section className="rounded-2xl border bg-card p-5 shadow-sm sm:p-6">
-            <h2 className="flex items-center gap-2 font-display text-base font-semibold">
-              <MessageSquare className="h-4 w-4 text-muted-foreground" />
-              Conteúdo da mensagem
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="flex items-center gap-2 font-display text-base font-semibold">
+                <MessageSquare className="h-4 w-4 text-muted-foreground" />
+                Conteúdo da mensagem
+              </h2>
+
+              {podeEditarConteudo && (
+                <button
+                  onClick={() => setEditandoConteudo(true)}
+                  disabled={ocupado}
+                  className="no-print inline-flex items-center gap-1.5 rounded-lg border border-dashed border-primary/40 bg-primary/5 px-3 py-2 text-xs font-semibold text-primary transition hover:bg-primary/10 disabled:opacity-50"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                  Editar
+                </button>
+              )}
+            </div>
 
             <div className="mt-4">
               <p className="font-subtitle text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -451,6 +468,16 @@ function Detalhe({ sessao }: { sessao: Sessao }) {
           campanha={c}
           midia={c.midia}
           onFechar={() => setEditandoPdf(false)}
+          onSalvo={recarregar}
+        />
+      )}
+
+      {/* Modal de edição do conteúdo (texto, anexo, botão, horário) */}
+      {editandoConteudo && (
+        <EditorCampanha
+          campanha={c}
+          ehAdmin={ehAdmin}
+          onFechar={() => setEditandoConteudo(false)}
           onSalvo={recarregar}
         />
       )}

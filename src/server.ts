@@ -130,7 +130,7 @@ export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
       const url = new URL(request.url);
-      
+
       // Rota pública primeiro (sem auth)
       const arquivoPub = ROTA_ARQUIVO_PUBLICO.exec(url.pathname);
       if (arquivoPub) {

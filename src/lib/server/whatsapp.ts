@@ -127,10 +127,7 @@ type CampanhaNotificacao = {
  * Se tiver mídia com nome de arquivo, usa IA para identificar região/DDD.
  * A mensagem chega como se fosse uma mensagem normal — sem indicar que é automática.
  */
-async function enviarCampanhaLimpa(
-  campanha: CampanhaNotificacao,
-  host: string,
-): Promise<void> {
+async function enviarCampanhaLimpa(campanha: CampanhaNotificacao, host: string): Promise<void> {
   // Analisar nome do arquivo com IA para extrair região/DDD (se ativa)
   let infoRegiao: string | null = null;
   if (campanha.midia?.nome) {
@@ -168,12 +165,7 @@ async function enviarCampanhaLimpa(
     // Adicionar info da região no início do texto se disponível
     const textoFinal = infoRegiao ? `${infoRegiao}\n\n${textoCampanha}` : textoCampanha;
 
-    await enviarMidia(
-      tipo,
-      url,
-      textoFinal,
-      tipo === "document" ? campanha.midia.nome : undefined,
-    );
+    await enviarMidia(tipo, url, textoFinal, tipo === "document" ? campanha.midia.nome : undefined);
   } else {
     // Sem mídia — enviar só o texto (com info da região se disponível)
     const textoFinal = infoRegiao ? `${infoRegiao}\n\n${textoCampanha}` : textoCampanha;

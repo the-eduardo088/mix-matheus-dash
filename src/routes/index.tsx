@@ -9,6 +9,7 @@ import {
   Tooltip,
   XAxis,
   YAxis,
+  type TooltipProps,
 } from "recharts";
 import {
   Phone,
@@ -77,12 +78,17 @@ function PainelPage() {
   );
 }
 
-function TooltipBox({ active, payload, label, unit = "" }: any) {
+function TooltipBox({
+  active,
+  payload,
+  label,
+  unit = "",
+}: TooltipProps<number, string> & { unit?: string }) {
   if (!active || !payload?.length) return null;
   return (
     <div className="rounded-lg border bg-popover px-3 py-2 text-xs shadow-lg">
       {label && <p className="mb-1 font-semibold text-popover-foreground">{label}</p>}
-      {payload.map((p: any, i: number) => (
+      {payload.map((p, i: number) => (
         <div key={i} className="flex items-center gap-2">
           <span
             className="inline-block h-2 w-2 rounded-full"
@@ -90,7 +96,7 @@ function TooltipBox({ active, payload, label, unit = "" }: any) {
           />
           <span className="text-muted-foreground">{p.name}:</span>
           <span className="font-num font-semibold text-popover-foreground">
-            {formatNumber(p.value)}
+            {formatNumber(Number(p.value))}
             {unit}
           </span>
         </div>
@@ -634,12 +640,12 @@ function PainelRecorte({
                   width={55}
                 />
                 <Tooltip
-                  content={({ active, payload, label }: any) => {
+                  content={({ active, payload, label }: TooltipProps<number, string>) => {
                     if (!active || !payload?.length) return null;
                     return (
                       <div className="rounded-lg border bg-popover px-3 py-2 text-xs shadow-lg">
                         <p className="mb-1 font-semibold">{label}</p>
-                        {payload.map((p: any, i: number) => (
+                        {payload.map((p, i: number) => (
                           <div key={i} className="flex items-center gap-2">
                             <span
                               className="inline-block h-2 w-2 rounded-full"
@@ -647,7 +653,7 @@ function PainelRecorte({
                             />
                             <span className="text-muted-foreground">{p.name}:</span>
                             <span className="font-num font-semibold">
-                              {formatNumber(Math.abs(p.value))}
+                              {formatNumber(Math.abs(Number(p.value)))}
                             </span>
                           </div>
                         ))}

@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
-import { Cell, Pie, PieChart, ResponsiveContainer, Sector } from "recharts";
+import { Cell, Pie, PieChart, ResponsiveContainer, Sector, type SectorProps } from "recharts";
 
 import { formatCompact, formatNumber, formatPercent } from "@/lib/mix-data";
 
 export type DonutDatum = { name: string; value: number; fill: string };
 
 /** Realce leve da fatia sob o cursor (sem tooltip flutuante que cobre a tela). */
-function ActiveSlice(props: any) {
+function ActiveSlice(props: SectorProps) {
   const { outerRadius = 0 } = props;
   return <Sector {...props} outerRadius={outerRadius + 5} />;
 }

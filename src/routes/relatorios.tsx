@@ -15,6 +15,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import { ChartCard } from "@/components/dashboard/ChartCard";
 import { StatCard } from "@/components/dashboard/StatCard";
 import { CampanhaCard } from "@/components/campaigns/CampanhaCard";
+import { SelecaoCampanhas } from "@/components/campaigns/BarraSelecao";
 import { exigirSessao } from "@/lib/guards";
 import { formatNumber } from "@/lib/mix-data";
 import type { Sessao } from "@/lib/auth";
@@ -271,11 +272,16 @@ function Relatorios({ sessao }: { sessao: Sessao }) {
           ) : lista.length === 0 ? (
             <EstadoVazio ehAdmin={sessao.papel === "admin"} />
           ) : (
-            <div className="space-y-4">
-              {lista.map((c) => (
-                <CampanhaCard key={c.id} c={c} sessao={sessao} onMudou={recarregar} />
-              ))}
-            </div>
+            <SelecaoCampanhas ids={lista.map((c) => c.id)}>
+              {(barra) => (
+                <div className="space-y-4">
+                  {sessao.papel === "admin" && barra}
+                  {lista.map((c) => (
+                    <CampanhaCard key={c.id} c={c} sessao={sessao} onMudou={recarregar} />
+                  ))}
+                </div>
+              )}
+            </SelecaoCampanhas>
           )}
         </ChartCard>
       </section>

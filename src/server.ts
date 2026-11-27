@@ -126,6 +126,59 @@ const ROTA_ARQUIVO =
 const ROTA_ARQUIVO_PUBLICO =
   /^\/pub\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
 
+const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+
+/**
+ * Download em lote das campanhas — só admin.
+ *
+ * Devolve um zip com uma pasta por campanha, contendo o anexo e o copy.docx.
+ * É um endpoint (e não server function) porque precisa entregar um arquivo
+ * binário com nome de download; o RPC devolveria JSON.
+ */
+async function baixarCampanhas(request: Request): Promise<Response> {
+  const { lerSessaoDoRequest } = await import("./lib/server/sessao-request");
+  const sessao = await lerSessaoDoRequest(request);
+  if (!sessao) return new Response("Não autorizado", { status: 401 });
+  if (sessao.papel !== "admin")
+    return new Response("Apenas o administrador pode baixar.", { status: 403 });
+
+  const ids = new URL(request.url).searchParams
+    .getAll("campanha")
+    .filter((id) => new RegExp(`^${UUID}$`, "i").test(id));
+
+  const unicos = [...new Set(ids)];
+  if (unicos.length === 0) return new Response("Nenhuma campanha informada.", { status: 400 });
+
+  try {
+    const { montarPacote, nomeDoPacote } = await import("./lib/server/download-campanhas");
+    const zip = await montarPacote(sessao, unicos);
+
+    let nomeUnico: string | undefined;
+    if (unicos.length === 1) {
+      const { queryOne } = await import("./lib/server/db");
+      nomeUnico = (
+        await queryOne<{ nome: string }>("select nome from campanhas where id = $1", [unicos[0]])
+      )?.nome;
+    }
+    const nome = nomeDoPacote(nomeUnico, unicos.length);
+
+    const corpo = new Blob([new Uint8Array(zip)], { type: "application/zip" });
+    return new Response(corpo, {
+      headers: {
+        "content-type": "application/zip",
+        "content-length": String(zip.length),
+        "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(nome)}`,
+        "cache-control": "private, no-store",
+      },
+    });
+  } catch (err) {
+    console.error("[download-campanhas] falha:", err);
+    return new Response(err instanceof Error ? err.message : "Não foi possível gerar o zip.", {
+      status: 400,
+    });
+  }
+}
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
@@ -151,6 +204,11 @@ export default {
           console.error("[arquivos] falha ao servir:", err);
           return new Response("Arquivo não encontrado", { status: 404 });
         }
+      }
+
+      // Download em lote (zip) — só admin
+      if (url.pathname === "/campanhas/download") {
+        return await baixarCampanhas(request);
       }
 
       const handler = await getServerEntry();

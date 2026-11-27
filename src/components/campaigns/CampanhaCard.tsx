@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 
 import { MediaIcon } from "@/components/campaigns/MediaPreview";
+import { CheckSelecao } from "@/components/campaigns/BarraSelecao";
 import { formatNumber } from "@/lib/mix-data";
 import type { Sessao } from "@/lib/auth";
 import {
@@ -95,6 +96,7 @@ export function CampanhaCard({ c }: { c: CampanhaDTO; sessao?: Sessao; onMudou?:
           </p>
         </div>
 
+        <CheckSelecao id={c.id} />
         <ChevronRight className="mt-1 h-5 w-5 shrink-0 text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-primary" />
       </div>
 
@@ -136,7 +138,6 @@ export function CampanhaCard({ c }: { c: CampanhaDTO; sessao?: Sessao; onMudou?:
 
       {/* Prévia curta da mensagem (uma linha), com reticências */}
       <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
-        <Paperclip className="hidden h-3 w-3" />
         <span className="line-clamp-1 italic">"{c.copy}"</span>
       </p>
     </Link>

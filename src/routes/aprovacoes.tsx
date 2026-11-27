@@ -69,6 +69,9 @@ function Aprovacoes({ sessao }: { sessao: Sessao }) {
   const router = useRouter();
   const [filtro, setFiltro] = useState<StatusCampanha | "todas">("aguardando_aprovacao");
   const [dataFiltro, setDataFiltro] = useState("");
+  // Quando ligada, a data de cima passa a filtrar pela data em que o anexo
+  // foi enviado, e não pela data agendada da campanha.
+  const [porDataDoAnexo, setPorDataDoAnexo] = useState(false);
   const [selecionadas, setSelecionadas] = useState<string[]>([]);
   const [enviandoLote, setEnviandoLote] = useState(false);
   const [erroEnvio, setErroEnvio] = useState<string | null>(null);
@@ -92,8 +95,16 @@ function Aprovacoes({ sessao }: { sessao: Sessao }) {
 
   const visiveis = lista.filter((c) => {
     const passouStatus = filtro === "todas" ? true : c.status === filtro;
-    const passouData = !dataFiltro || dataLocalParaInput(c.agendadaPara) === dataFiltro;
-    return passouStatus && passouData;
+    if (!dataFiltro) return passouStatus;
+
+    if (porDataDoAnexo) {
+      // Anexo trocado depois de outra data simplesmente não cai neste dia:
+      // o `criadoEm` é do arquivo atual, não do original.
+      const diaDoAnexo = c.midia?.criadoEm;
+      return passouStatus && !!diaDoAnexo && dataLocalParaInput(diaDoAnexo) === dataFiltro;
+    }
+
+    return passouStatus && dataLocalParaInput(c.agendadaPara) === dataFiltro;
   });
 
   useEffect(() => {
@@ -329,7 +340,11 @@ function Aprovacoes({ sessao }: { sessao: Sessao }) {
       <section>
         <ChartCard
           title="Campanhas"
-          subtitle={`${visiveis.length} em "${FILTROS.find((f) => f.id === filtro)?.rotulo}"${dataFiltro ? ` no dia ${dataFiltro.split("-").reverse().join("/")}` : ""}`}
+          subtitle={`${visiveis.length} em "${FILTROS.find((f) => f.id === filtro)?.rotulo}"${
+            dataFiltro
+              ? ` · ${porDataDoAnexo ? "anexo enviado em" : "agendadas para"} ${dataFiltro.split("-").reverse().join("/")}`
+              : ""
+          }`}
           icon={<ClipboardList className="h-4 w-4" />}
         >
           <div className="no-print mb-4 space-y-3">
@@ -357,7 +372,7 @@ function Aprovacoes({ sessao }: { sessao: Sessao }) {
             <div className="flex flex-wrap items-end gap-3">
               <label className="block">
                 <span className="font-subtitle mb-1 block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  Filtrar por data
+                  {porDataDoAnexo ? "Data do anexo" : "Filtrar por data"}
                 </span>
                 <input
                   type="date"
@@ -365,6 +380,24 @@ function Aprovacoes({ sessao }: { sessao: Sessao }) {
                   onChange={(e) => setDataFiltro(e.target.value)}
                   className="rounded-lg border bg-background px-3 py-2 text-sm outline-none transition focus:ring-2 focus:ring-ring"
                 />
+              </label>
+
+              <label
+                className={`inline-flex cursor-pointer select-none items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition ${
+                  dataFiltro
+                    ? "bg-background hover:bg-muted"
+                    : "cursor-not-allowed bg-muted/40 text-muted-foreground"
+                }`}
+                title="Filtra pelo dia em que a imagem/anexo foi enviado, em vez do dia agendado"
+              >
+                <input
+                  type="checkbox"
+                  checked={porDataDoAnexo}
+                  disabled={!dataFiltro}
+                  onChange={(e) => setPorDataDoAnexo(e.target.checked)}
+                  className="h-4 w-4 accent-[color:var(--primary)]"
+                />
+                Pela data da imagem
               </label>
 
               <button

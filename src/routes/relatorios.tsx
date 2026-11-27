@@ -15,7 +15,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import { ChartCard } from "@/components/dashboard/ChartCard";
 import { StatCard } from "@/components/dashboard/StatCard";
 import { CampanhaCard } from "@/components/campaigns/CampanhaCard";
-import { SelecaoCampanhas } from "@/components/campaigns/BarraSelecao";
+import { SelecaoCampanhas, BotoesSelecao } from "@/components/campaigns/BarraSelecao";
 import { exigirSessao } from "@/lib/guards";
 import { formatNumber } from "@/lib/mix-data";
 import type { Sessao } from "@/lib/auth";
@@ -253,38 +253,51 @@ function Relatorios({ sessao }: { sessao: Sessao }) {
         </div>
       </section>
 
-      <section>
-        <ChartCard
-          title="Campanhas registradas"
-          subtitle={`${lista.length} no total · mais recentes primeiro`}
-          icon={<Inbox className="h-4 w-4" />}
-        >
-          {isPending ? (
-            <div className="space-y-4">
-              {[0, 1].map((i) => (
-                <div key={i} className="h-40 animate-pulse rounded-2xl border bg-muted/30" />
-              ))}
+      {/* Lista + barra de seleção (só admin). A barra fica nos dois lugares
+          que o operador procura: acima da lista e fixa no rodapé ao rolar. */}
+      <SelecaoCampanhas ids={lista.map((c) => c.id)}>
+        <section>
+          <ChartCard
+            title="Campanhas registradas"
+            subtitle={`${lista.length} no total · mais recentes primeiro`}
+            icon={<Inbox className="h-4 w-4" />}
+          >
+            {sessao.papel === "admin" && lista.length > 0 && (
+              <div className="mb-4 border-b pb-4">
+                <BotoesSelecao />
+              </div>
+            )}
+
+            {isPending ? (
+              <div className="space-y-4">
+                {[0, 1].map((i) => (
+                  <div key={i} className="h-40 animate-pulse rounded-2xl border bg-muted/30" />
+                ))}
+              </div>
+            ) : isError ? (
+              <p className="rounded-xl border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive">
+                Não foi possível carregar as campanhas. Recarregue a página.
+              </p>
+            ) : lista.length === 0 ? (
+              <EstadoVazio ehAdmin={sessao.papel === "admin"} />
+            ) : (
+              <div className="space-y-4">
+                {lista.map((c) => (
+                  <CampanhaCard key={c.id} c={c} sessao={sessao} onMudou={recarregar} />
+                ))}
+              </div>
+            )}
+          </ChartCard>
+        </section>
+
+        {sessao.papel === "admin" && lista.length > 0 && (
+          <div className="no-print sticky bottom-4 z-30 mt-4">
+            <div className="rounded-2xl border bg-card/95 px-4 py-3 shadow-lg backdrop-blur">
+              <BotoesSelecao />
             </div>
-          ) : isError ? (
-            <p className="rounded-xl border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive">
-              Não foi possível carregar as campanhas. Recarregue a página.
-            </p>
-          ) : lista.length === 0 ? (
-            <EstadoVazio ehAdmin={sessao.papel === "admin"} />
-          ) : (
-            <SelecaoCampanhas ids={lista.map((c) => c.id)}>
-              {(barra) => (
-                <div className="space-y-4">
-                  {sessao.papel === "admin" && barra}
-                  {lista.map((c) => (
-                    <CampanhaCard key={c.id} c={c} sessao={sessao} onMudou={recarregar} />
-                  ))}
-                </div>
-              )}
-            </SelecaoCampanhas>
-          )}
-        </ChartCard>
-      </section>
+          </div>
+        )}
+      </SelecaoCampanhas>
     </>
   );
 }

@@ -43,7 +43,16 @@ const STATUS_STYLE: Record<StatusCampanha, string> = {
  * o passa e o detalhe pode precisar diferenciar — mas o resumo é igual para os
  * dois papéis.
  */
-export function CampanhaCard({ c }: { c: CampanhaDTO; sessao?: Sessao; onMudou?: () => void }) {
+export function CampanhaCard({
+  c,
+  mostrarChecklist = true,
+}: {
+  c: CampanhaDTO;
+  sessao?: Sessao;
+  onMudou?: () => void;
+  /** Desliga o checkbox de download quando a tela já tem sua própria seleção. */
+  mostrarChecklist?: boolean;
+}) {
   const encerrada = c.status === "cancelada" || c.status === "recusada";
   const prazoCurto = abaixoDaAntecedencia(c.agendadaPara, c.criadaEm);
   const temRelatorio = !!c.relatorio;
@@ -96,7 +105,7 @@ export function CampanhaCard({ c }: { c: CampanhaDTO; sessao?: Sessao; onMudou?:
           </p>
         </div>
 
-        <CheckSelecao id={c.id} />
+        {mostrarChecklist && <CheckSelecao id={c.id} />}
         <ChevronRight className="mt-1 h-5 w-5 shrink-0 text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-primary" />
       </div>
 

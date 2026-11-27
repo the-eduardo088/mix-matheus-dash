@@ -418,7 +418,7 @@ function Aprovacoes({ sessao }: { sessao: Sessao }) {
                   </div>
 
                   <div className="min-w-0 flex-1">
-                    <CampanhaCard c={c} sessao={sessao} onMudou={recarregar} />
+                    <CampanhaCard c={c} sessao={sessao} onMudou={recarregar} mostrarChecklist />
                   </div>
 
                   {selecionadas.includes(c.id) && (

@@ -21,6 +21,8 @@ export type MidiaCampanha = {
   mime: string;
   tamanho: number;
   kind: "imagem" | "video" | "audio" | "documento";
+  /** Data do upload. Só vem preenchida para o admin; undefined para o cliente. */
+  criadoEm?: string;
 };
 
 export type RelatorioDTO = {
@@ -87,6 +89,7 @@ type Row = {
   midia_mime: string | null;
   midia_tamanho: string | null;
   midia_kind: MidiaCampanha["kind"] | null;
+  midia_criado_em: Date | null;
   rel_entregues: number | null;
   rel_lidas: number | null;
   rel_respostas: number | null;
@@ -101,7 +104,7 @@ type Row = {
   rel_anexo_kind: MidiaCampanha["kind"] | null;
 };
 
-function paraDTO(r: Row): CampanhaDTO {
+function paraDTO(r: Row, ehAdmin = false): CampanhaDTO {
   return {
     id: r.id,
     nome: r.nome,
@@ -123,6 +126,8 @@ function paraDTO(r: Row): CampanhaDTO {
           mime: r.midia_mime!,
           tamanho: Number(r.midia_tamanho),
           kind: r.midia_kind!,
+          // A data do anexo é informação de operação: só o admin vê.
+          ...(ehAdmin && r.midia_criado_em ? { criadoEm: r.midia_criado_em.toISOString() } : {}),
         }
       : null,
     agendadaPara: r.agendada_para.toISOString(),
@@ -165,7 +170,7 @@ const SELECT = `
          revisor.nome as revisada_por_nome,
          c.revisada_em,
          a.id as midia_id, a.nome_original as midia_nome, a.mime as midia_mime,
-         a.tamanho as midia_tamanho, a.kind as midia_kind,
+         a.tamanho as midia_tamanho, a.kind as midia_kind, a.criado_em as midia_criado_em,
          rel.entregues as rel_entregues, rel.lidas as rel_lidas,
          rel.respostas as rel_respostas, rel.falhas as rel_falhas,
          rel.observacoes as rel_observacoes, rel.criado_em as rel_criado_em,
@@ -189,7 +194,7 @@ export async function listarCampanhas(sessao: Sessao): Promise<CampanhaDTO[]> {
       : await query<Row>(`${SELECT} where c.criada_por = $1 order by c.criada_em desc`, [
           sessao.id,
         ]);
-  return rows.map(paraDTO);
+  return rows.map((r) => paraDTO(r, sessao.papel === "admin"));
 }
 
 /** Busca uma campanha respeitando o papel. `null` se não existe OU não é sua. */
@@ -198,7 +203,7 @@ export async function buscarCampanha(sessao: Sessao, id: string): Promise<Campan
     sessao.papel === "admin"
       ? await queryOne<Row>(`${SELECT} where c.id = $1`, [id])
       : await queryOne<Row>(`${SELECT} where c.id = $1 and c.criada_por = $2`, [id, sessao.id]);
-  return row ? paraDTO(row) : null;
+  return row ? paraDTO(row, sessao.papel === "admin") : null;
 }
 
 export type NovaCampanha = {

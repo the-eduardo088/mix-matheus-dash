@@ -382,6 +382,11 @@ function Detalhe({ sessao }: { sessao: Sessao }) {
                   </span>
                   <ExternalLink className="h-4 w-4 shrink-0 text-muted-foreground" />
                 </a>
+                {ehAdmin && c.midia.criadoEm && (
+                  <p className="font-num mt-1.5 px-1 text-[11px] text-muted-foreground">
+                    Enviado em {formatarDataHora(c.midia.criadoEm)}
+                  </p>
+                )}
                 {/* Botão de editar PDF — só para PDFs */}
                 {c.midia.kind === "documento" && c.midia.mime === "application/pdf" && (
                   <button

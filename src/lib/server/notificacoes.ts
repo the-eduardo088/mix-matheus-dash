@@ -72,27 +72,67 @@ export async function marcarTodasLidas(sessao: Sessao): Promise<void> {
   ]);
 }
 
-/** Cria notificação de PDF editado para todos os admins. */
-export async function notificarPdfEditado(
+/**
+ * Cria uma notificação para cada admin ativo — exceto quem fez a alteração.
+ *
+ * É a base de todas as notificações do sino: o editor não precisa ser avisado
+ * do que ele mesmo mudou.
+ */
+async function notificarAdmins(
   campanhaId: string,
-  editorNome: string,
-  campanhaNome: string,
+  editorId: string,
+  tipo: "pdf_editado" | "anexo_alterado",
+  mensagem: string,
 ): Promise<void> {
   const admins = await query<{ id: string }>(
-    "select id from usuarios where papel = 'admin' and ativo = true",
+    "select id from usuarios where papel = 'admin' and ativo = true and id <> $1",
+    [editorId],
   );
 
   if (admins.length === 0) return;
 
-  const mensagem = `${editorNome} editou o PDF da campanha "${campanhaNome}".`;
-
-  // Inserir notificação para cada admin
-  const values = admins.map((_, i) => `($1, $2, 'pdf_editado', $3, false)`);
-  const params = [campanhaId, ...admins.map((a) => a.id), mensagem];
+  const values = admins.map((_, i) => `($1, $${i + 3}, '${tipo}', $2, false)`);
+  const params = [campanhaId, mensagem, ...admins.map((a) => a.id)];
 
   await query(
     `insert into notificacoes (campanha_id, usuario_id, tipo, mensagem, lida)
      values ${values.join(", ")}`,
     params,
+  );
+}
+
+/** Cria notificação de PDF editado para todos os admins. */
+export async function notificarPdfEditado(
+  sessao: Sessao,
+  campanhaId: string,
+  campanhaNome: string,
+): Promise<void> {
+  await notificarAdmins(
+    campanhaId,
+    sessao.id,
+    "pdf_editado",
+    `${sessao.nome} editou o PDF da campanha "${campanhaNome}".`,
+  );
+}
+
+/**
+ * Cria notificação de anexo (imagem, vídeo, áudio, documento) trocado.
+ *
+ * `detalhe` já vem montado por quem chama — ex.: `o anexo "x.png"` ou
+ * `o anexo "x.png" por "y.png"`.
+ */
+export async function notificarAnexoAlterado(
+  sessao: Sessao,
+  campanhaId: string,
+  campanhaNome: string,
+  acao: "adicionou" | "trocou" | "removeu",
+  detalhe?: string,
+): Promise<void> {
+  const rotulo = acao === "removeu" ? "removeu o anexo" : `${acao} ${detalhe ?? "o anexo"}`;
+  await notificarAdmins(
+    campanhaId,
+    sessao.id,
+    "anexo_alterado",
+    `${sessao.nome} ${rotulo} da campanha "${campanhaNome}".`,
   );
 }

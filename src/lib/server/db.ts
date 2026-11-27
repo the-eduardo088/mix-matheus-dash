@@ -55,6 +55,7 @@ const MIGRACOES_ESPERADAS = [
   "004_botao.sql",
   "005_notificacoes.sql",
   "006_config_ia.sql",
+  "007_notificacoes_anexo.sql",
 ];
 
 /**

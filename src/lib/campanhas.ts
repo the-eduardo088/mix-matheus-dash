@@ -403,7 +403,7 @@ export const editarCampanha = createServerFn({ method: "POST" })
     if (Number.isNaN(alvo.getTime())) throw new Error("Data inválida.");
 
     const { editarCampanha: editar } = await import("./server/campanhas");
-    const caminhoOrfao = await editar(sessao, data.id, {
+    const resultado = await editar(sessao, data.id, {
       nome: data.nome,
       copy: data.copy,
       botaoTexto: data.botaoTexto,
@@ -413,9 +413,39 @@ export const editarCampanha = createServerFn({ method: "POST" })
     });
 
     // Anexo substituído/removido: limpa o binário que ficou órfão no disco.
-    if (caminhoOrfao) {
+    if (resultado.caminhoOrfao) {
       const { apagarDoDisco } = await import("./server/arquivos");
-      await apagarDoDisco(caminhoOrfao);
+      await apagarDoDisco(resultado.caminhoOrfao);
+    }
+
+    // Anexo mudou → avisa os admins no sino (sem WhatsApp).
+    const { anexoAnterior, anexoAtual } = resultado;
+    if (anexoAnterior?.nome !== anexoAtual?.nome || anexoAnterior?.mime !== anexoAtual?.mime) {
+      const { notificarAnexoAlterado, notificarPdfEditado } = await import("./server/notificacoes");
+      if (anexoAnterior && anexoAtual) {
+        if (anexoAtual.mime === "application/pdf" && anexoAnterior.mime === "application/pdf") {
+          // PDF trocado por PDF segue o texto de "editou o PDF".
+          await notificarPdfEditado(sessao, data.id, data.nome);
+        } else {
+          await notificarAnexoAlterado(
+            sessao,
+            data.id,
+            data.nome,
+            "trocou",
+            `o anexo "${anexoAnterior.nome}" por "${anexoAtual.nome}"`,
+          );
+        }
+      } else if (anexoAtual) {
+        await notificarAnexoAlterado(
+          sessao,
+          data.id,
+          data.nome,
+          "adicionou",
+          `o anexo "${anexoAtual.nome}"`,
+        );
+      } else {
+        await notificarAnexoAlterado(sessao, data.id, data.nome, "removeu");
+      }
     }
 
     return { ok: true as const };
@@ -705,7 +735,7 @@ export const registrarEdicaoPdf = createServerFn({ method: "POST" })
       mime: string;
     }>("select id, nome_original, kind, mime from arquivos where id = $1", [data.novaMidiaId]);
 
-    await notificarPdfEditado(data.campanhaId, sessao.nome, campanha.nome);
+    await notificarPdfEditado(sessao, data.campanhaId, campanha.nome);
 
     // Notificação WhatsApp em background (não bloqueia a resposta)
     const { notificarCampanhaEditada } = await import("./server/whatsapp");

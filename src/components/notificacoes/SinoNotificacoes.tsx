@@ -113,7 +113,7 @@ function NotificacaoItem({
   notificacao: Notificacao;
   onMarcarLida: () => void;
 }) {
-  const isPdfEditado = n.tipo === "pdf_editado";
+  const isAnexo = n.tipo === "pdf_editado" || n.tipo === "anexo_alterado";
 
   return (
     <div
@@ -124,7 +124,7 @@ function NotificacaoItem({
       <div className="mt-0.5 shrink-0">
         <div
           className={`grid h-8 w-8 place-items-center rounded-full ${
-            isPdfEditado
+            isAnexo
               ? "bg-[color:var(--warning)]/15 text-[color:var(--warning)]"
               : "bg-muted text-muted-foreground"
           }`}

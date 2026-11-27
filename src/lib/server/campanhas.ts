@@ -9,7 +9,11 @@ import { query, queryOne } from "./db";
 import type { Papel, Sessao } from "./sessao";
 
 export type StatusCampanha =
-  "rascunho" | "aguardando_aprovacao" | "aprovada" | "recusada" | "cancelada";
+  | "rascunho"
+  | "aguardando_aprovacao"
+  | "aprovada"
+  | "recusada"
+  | "cancelada";
 
 export type MidiaCampanha = {
   id: string;
@@ -347,20 +351,34 @@ export type EdicaoCampanha = {
  * o registro da execução não se reescreve. Devolve o caminho da mídia que
  * ficou órfã, para o chamador apagar do disco.
  */
+/**
+ * Resultado de uma edição: o caminho da mídia que ficou órfã (para o chamador
+ * apagar do disco) e se o anexo mudou — o sino do admin só é acionado nesse
+ * caso, não em ajuste de texto.
+ */
+export type ResultadoEdicao = {
+  caminhoOrfao: string | null;
+  anexoAnterior: { nome: string; mime: string } | null;
+  anexoAtual: { nome: string; mime: string } | null;
+};
+
 export async function editarCampanha(
   sessao: Sessao,
   id: string,
   entrada: EdicaoCampanha,
-): Promise<string | null> {
+): Promise<ResultadoEdicao> {
   const alvo = await queryOne<{
     status: StatusCampanha;
     criada_por: string;
     midia_id: string | null;
     caminho: string | null;
+    midia_nome: string | null;
+    midia_mime: string | null;
     agendada_para: Date;
     tem_relatorio: boolean;
   }>(
     `select c.status, c.criada_por, c.midia_id, a.caminho, c.agendada_para,
+            a.nome_original as midia_nome, a.mime as midia_mime,
             (rel.id is not null) as tem_relatorio
        from campanhas c
        left join arquivos a on a.id = c.midia_id
@@ -415,11 +433,32 @@ export async function editarCampanha(
 
   // Anexo antigo substituído (ou removido): apaga o registro e devolve o
   // caminho para o disco ser limpo depois.
+  let caminhoOrfao: string | null = null;
   if (alvo.midia_id && alvo.midia_id !== entrada.midiaId) {
     await query("delete from arquivos where id = $1", [alvo.midia_id]);
-    return alvo.caminho;
+    caminhoOrfao = alvo.caminho;
   }
-  return null;
+
+  // Novo anexo (quando houve troca) — usado pela notificação do sino.
+  const anexoAtual =
+    entrada.midiaId && entrada.midiaId !== alvo.midia_id
+      ? await queryOne<{ nome_original: string; mime: string }>(
+          "select nome_original, mime from arquivos where id = $1",
+          [entrada.midiaId],
+        )
+      : null;
+
+  return {
+    caminhoOrfao,
+    anexoAnterior: alvo.midia_id
+      ? { nome: alvo.midia_nome ?? "arquivo", mime: alvo.midia_mime ?? "" }
+      : null,
+    anexoAtual: anexoAtual
+      ? { nome: anexoAtual.nome_original, mime: anexoAtual.mime }
+      : entrada.midiaId === alvo.midia_id && alvo.midia_id
+        ? { nome: alvo.midia_nome ?? "arquivo", mime: alvo.midia_mime ?? "" }
+        : null,
+  };
 }
 
 /** Papéis autorizados a revisar (aprovar/recusar). */

@@ -7,6 +7,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import { ChartCard } from "@/components/dashboard/ChartCard";
 import { StatCard } from "@/components/dashboard/StatCard";
 import { CampanhaCard } from "@/components/campaigns/CampanhaCard";
+import { SelecaoCampanhas, BotoesSelecao } from "@/components/campaigns/BarraSelecao";
 import { Checkbox } from "@/components/ui/checkbox";
 import { exigirPapel } from "@/lib/guards";
 import { formatNumber } from "@/lib/mix-data";
@@ -168,7 +169,7 @@ function Aprovacoes({ sessao }: { sessao: Sessao }) {
     visiveis.length > 0 && visiveis.every((campanha) => selecionadas.includes(campanha.id));
 
   return (
-    <>
+    <SelecaoCampanhas ids={visiveis.map((c) => c.id)}>
       <section className="rounded-2xl border bg-card p-5 shadow-sm sm:p-6">
         <p className="font-subtitle text-[11px] font-semibold uppercase tracking-[0.18em] text-primary">
           Administração
@@ -278,6 +279,24 @@ function Aprovacoes({ sessao }: { sessao: Sessao }) {
             })}
           </div>
         )}
+      </section>
+
+      {/* Download das campanhas listadas (zip) — seleção independente do
+          envio ao WhatsApp logo acima. */}
+      <section className="rounded-2xl border bg-card p-5 shadow-sm sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <p className="font-subtitle text-[11px] font-semibold uppercase tracking-[0.18em] text-primary">
+              Download
+            </p>
+            <h3 className="mt-2 font-display text-xl font-bold tracking-tight">Baixar campanhas</h3>
+            <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+              Marque uma ou várias na lista abaixo: cada campanha vira uma pasta com o anexo e o
+              copy.docx.
+            </p>
+          </div>
+          <BotoesSelecao />
+        </div>
       </section>
 
       {/* O que exige ação sua, em números */}
@@ -434,6 +453,6 @@ function Aprovacoes({ sessao }: { sessao: Sessao }) {
           )}
         </ChartCard>
       </section>
-    </>
+    </SelecaoCampanhas>
   );
 }
